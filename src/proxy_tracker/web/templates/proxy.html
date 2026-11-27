@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}{{ report.address }} · proxy-tracker{% endblock %}
+
+{% block content %}
+{% set p = report.proxy %}
+{% set h = report.history %}
+
+<section class="proxy-head">
+  <div class="crumbs">
+    <a href="/">Dashboard</a> <span>/</span>
+    <span>{{ chain_obj.name }}</span> <span>/</span>
+    <span class="mono dim">{{ report.address }}</span>
+  </div>
+
+  <div class="head-row">
+    <h1 class="mono">{{ report.address }}</h1>
+    <div class="head-badges">
+      <span class="chip chain">{{ chain_obj.name }}</span>
+      <span class="chip kind {{ p.kind }}">{{ p.label }}</span>
+      <span class="chip {{ 'up' if p.is_upgradeable else 'fixed' }}">
+        {{ 'upgradeable' if p.is_upgradeable else 'not upgradeable' }}
+      </span>
+    </div>
+  </div>
+
+  <div class="head-actions">
+    <button class="btn" onclick="rescan()">Rescan</button>
+    <button class="btn" onclick="watch({{ report.chain_id }}, '{{ report.address }}')">Watch</button>
+    <a class="btn" href="/api/proxy/{{ report.chain_id }}/{{ report.address }}" target="_blank">JSON</a>
+  </div>
+</section>
+
+<section class="facts">
+  <div class="fact">
+    <span class="fact-label">Current implementation</span>
+    <a class="fact-value mono" href="/proxy/{{ report.chain_id }}/{{ report.current_implementation or '' }}">
+      {{ report.current_implementation or '—' }}
+    </a>
+  </div>
+  <div class="fact">
+    <span class="fact-label">Admin</span>
+    <span class="fact-value mono">{{ p.admin or '—' }}</span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">Beacon</span>
+    <span class="fact-value mono">{{ p.beacon or '—' }}</span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">Implementation slot</span>
+    <span class="fact-value mono small">{{ p.slot or '—' }}</span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">Deployed at block</span>
+    <span class="fact-value">{{ h.deployment_block if h.deployment_block is not none else '—' }}</span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">Runtime code</span>
+    <span class="fact-value">{{ p.code_size }} bytes</span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">Upgrades</span>
+    <span class="fact-value">{{ h.upgrade_count }}</span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">History engine</span>
+    <span class="fact-value">{{ h.method }} <span class="dim">({{ h.backend or 'rpc' }})</span></span>
+  </div>
+</section>
+
+{% if report.warnings %}
+<section class="panel notes">
+  <h2>Notes</h2>
+  <ul>
+    {% for w in report.warnings %}
+    <li>{{ w }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Implementation timeline</h2>
+  {% if h.versions %}
+  <p class="hint">
+    Every version the proxy pointed at, oldest first. “Before” is the implementation
+    that was live before the upgrade at that block.
+  </p>
+  <ol class="timeline">
+    {% for v in h.versions %}
+    {% set prev = h.versions[loop.index0 - 1] if loop.index0 > 0 else None %}
+    <li class="tl-item {% if v.is_current %}current{% endif %}">
+      <div class="tl-marker">
+        <span class="tl-dot"></span>
+      </div>
+      <div class="tl-body">
+        <div class="tl-top">
+          <span class="tl-index">#{{ loop.index }}</span>
+          <a class="mono tl-addr" href="/proxy/{{ report.chain_id }}/{{ v.address }}">{{ v.address }}</a>
+          {% if v.is_current %}<span class="chip up">current</span>{% endif %}
+          {% if loop.index0 == 0 %}<span class="chip">original</span>{% endif %}
+        </div>
+        <div class="tl-meta">
+          {% if v.block_timestamp %}
+          <span title="Unix timestamp">{{ v.block_timestamp | datetimeformat }}</span>
+          {% endif %}
+          <span>block <b>{{ v.block_number }}</b></span>
+          {% if v.event %}<span class="chip tiny">{{ v.event }}</span>{% endif %}
+          <span class="chip tiny ghost">{{ v.source }}</span>
+          {% if v.tx_hash %}
+          <a class="mono txhash" href="https://{{ chain_obj.slug }}.blockscout.com/tx/{{ v.tx_hash }}"
+             target="_blank" title="{{ v.tx_hash }}">{{ v.tx_hash[:14] }}…</a>
+          {% endif %}
+        </div>
+        {% if v.notes %}
+        <div class="tl-note">{{ v.notes | join(' ') }}</div>
+        {% endif %}
+        {% if prev and prev.address != v.address %}
+        <div class="tl-diff">
+          <a class="btn tiny" href="/diff/{{ report.chain_id }}/{{ prev.address }}/{{ v.address }}">
+            Compare {{ prev.address[:10] }}… → {{ v.address[:10] }}…
+          </a>
+        </div>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="empty">No implementation history could be reconstructed for this address.</p>
+  {% endif %}
+</section>
+{% endblock %}

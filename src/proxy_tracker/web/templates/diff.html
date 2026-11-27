@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% block title %}diff · proxy-tracker{% endblock %}
+
+{% block content %}
+<section class="proxy-head">
+  <div class="crumbs">
+    <a href="/">Dashboard</a> <span>/</span>
+    <span>diff</span>
+  </div>
+  <h1>Implementation diff</h1>
+  <div class="diff-pair">
+    <div class="pair-side">
+      <span class="fact-label">Before</span>
+      <a class="mono" href="/proxy/{{ chain_obj.id }}/{{ before }}">{{ before }}</a>
+    </div>
+    <span class="arrow">→</span>
+    <div class="pair-side">
+      <span class="fact-label">After</span>
+      <a class="mono" href="/proxy/{{ chain_obj.id }}/{{ after }}">{{ after }}</a>
+    </div>
+  </div>
+</section>
+
+<section class="facts">
+  <div class="fact">
+    <span class="fact-label">Before name</span>
+    <span class="fact-value">{{ diff.before.contract_name or 'unverified' }}</span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">After name</span>
+    <span class="fact-value">{{ diff.after.contract_name or 'unverified' }}</span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">Before size</span>
+    <span class="fact-value">{{ diff.before.code_size }} B</span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">After size</span>
+    <span class="fact-value">{{ diff.after.code_size }} B</span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">Bytecode</span>
+    <span class="fact-value">
+      {% if diff.code_changed %}<span class="chip warn">changed</span>
+      {% elif diff.metadata_only_change %}<span class="chip">metadata only</span>
+      {% else %}<span class="chip fixed">identical</span>{% endif %}
+    </span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">Selectors</span>
+    <span class="fact-value">
+      <span class="chip up">+{{ diff.added_selectors | length }}</span>
+      <span class="chip down">−{{ diff.removed_selectors | length }}</span>
+    </span>
+  </div>
+  <div class="fact">
+    <span class="fact-label">Storage layout</span>
+    <span class="fact-value">
+      {% if diff.storage_layout %}
+        {% if diff.storage_changed %}<span class="chip warn">changed</span>
+        {% else %}<span class="chip fixed">identical</span>{% endif %}
+      {% else %}<span class="chip">not compared</span>{% endif %}
+    </span>
+  </div>
+</section>
+
+{% if diff.risk_notes %}
+<section class="panel notes risk">
+  <h2>Risk notes</h2>
+  <ul>
+    {% for n in diff.risk_notes %}<li>{{ n }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Function selectors</h2>
+  <div class="two-col">
+    <div>
+      <h3 class="added">Added ({{ diff.added_selectors | length }})</h3>
+      {% if diff.added_selectors %}
+      <ul class="sel-list">
+        {% for s in diff.added_selectors %}<li class="mono">{{ s }}</li>{% endfor %}
+      </ul>
+      {% else %}<p class="empty">None.</p>{% endif %}
+    </div>
+    <div>
+      <h3 class="removed">Removed ({{ diff.removed_selectors | length }})</h3>
+      {% if diff.removed_selectors %}
+      <ul class="sel-list">
+        {% for s in diff.removed_selectors %}<li class="mono">{{ s }}</li>{% endfor %}
+      </ul>
+      {% else %}<p class="empty">None.</p>{% endif %}
+    </div>
+  </div>
+</section>
+
+{% if diff.abi_diff %}
+<section class="panel">
+  <h2>ABI changes</h2>
+  <div class="two-col">
+    <div>
+      <h3 class="added">Functions added</h3>
+      {% if diff.abi_diff.added_functions %}
+      <ul class="sel-list">
+        {% for f in diff.abi_diff.added_functions %}<li class="mono">{{ f }}</li>{% endfor %}
+      </ul>
+      {% else %}<p class="empty">None.</p>{% endif %}
+
+      <h3 class="added">Events added</h3>
+      {% if diff.abi_diff.added_events %}
+      <ul class="sel-list">
+        {% for e in diff.abi_diff.added_events %}<li class="mono">{{ e }}</li>{% endfor %}
+      </ul>
+      {% else %}<p class="empty">None.</p>{% endif %}
+    </div>
+    <div>
+      <h3 class="removed">Functions removed</h3>
+      {% if diff.abi_diff.removed_functions %}
+      <ul class="sel-list">
+        {% for f in diff.abi_diff.removed_functions %}<li class="mono">{{ f }}</li>{% endfor %}
+      </ul>
+      {% else %}<p class="empty">None.</p>{% endif %}
+
+      <h3 class="removed">Events removed</h3>
+      {% if diff.abi_diff.removed_events %}
+      <ul class="sel-list">
+        {% for e in diff.abi_diff.removed_events %}<li class="mono">{{ e }}</li>{% endfor %}
+      </ul>
+      {% else %}<p class="empty">None.</p>{% endif %}
+    </div>
+  </div>
+
+  {% if diff.abi_diff.changed_functions %}
+  <h3 class="changed">Signatures changed</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Function</th><th>Before</th><th>After</th></tr></thead>
+      <tbody>
+        {% for c in diff.abi_diff.changed_functions %}
+        <tr>
+          <td class="mono">{{ c.signature }}</td>
+          <td class="mono dim">{{ c.before }}</td>
+          <td class="mono">{{ c.after }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if diff.storage_layout %}
+<section class="panel">
+  <h2>Storage layout</h2>
+  {% set sd = diff.storage_layout.diff %}
+  <p class="hint">
+    Compiled from the verified source of both implementations and compared slot by
+    slot. A moved or retyped variable reinterprets the storage the proxy already
+    holds - that is the upgrade that breaks production.
+  </p>
+
+  <div class="facts compact">
+    <div class="fact">
+      <span class="fact-label">Breaking</span>
+      <span class="fact-value">
+        {% if sd.is_breaking %}<span class="chip down">yes</span>
+        {% else %}<span class="chip up">no</span>{% endif %}
+      </span>
+    </div>
+    <div class="fact">
+      <span class="fact-label">Added</span>
+      <span class="fact-value">{{ sd.added | length }}</span>
+    </div>
+    <div class="fact">
+      <span class="fact-label">Removed</span>
+      <span class="fact-value">{{ sd.removed | length }}</span>
+    </div>
+    <div class="fact">
+      <span class="fact-label">Moved</span>
+      <span class="fact-value">{{ sd.moved | length }}</span>
+    </div>
+    <div class="fact">
+      <span class="fact-label">Retyped</span>
+      <span class="fact-value">{{ sd.retyped | length }}</span>
+    </div>
+    <div class="fact">
+      <span class="fact-label">Unchanged</span>
+      <span class="fact-value">{{ sd.unchanged }}</span>
+    </div>
+  </div>
+
+  {% if sd.added %}
+  <h3 class="added">Added variables</h3>
+  <ul class="sel-list">
+    {% for v in sd.added %}<li class="mono">{{ v }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if sd.removed %}
+  <h3 class="removed">Removed variables</h3>
+  <ul class="sel-list">
+    {% for v in sd.removed %}<li class="mono">{{ v }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if sd.moved %}
+  <h3 class="changed">Moved variables</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Variable</th><th>Before</th><th>After</th></tr></thead>
+      <tbody>
+        {% for m in sd.moved %}
+        <tr>
+          <td class="mono">{{ m.label }}</td>
+          <td class="mono dim">slot {{ m.from_slot }} +{{ m.from_offset }}</td>
+          <td class="mono">slot {{ m.to_slot }} +{{ m.to_offset }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% if sd.retyped %}
+  <h3 class="changed">Retyped variables</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Variable</th><th>Before</th><th>After</th></tr></thead>
+      <tbody>
+        {% for r in sd.retyped %}
+        <tr>
+          <td class="mono">{{ r.label }}</td>
+          <td class="mono dim">{{ r.from_type }}</td>
+          <td class="mono">{{ r.to_type }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if diff.warnings %}
+<section class="panel notes">
+  <h2>Notes</h2>
+  <ul>{% for w in diff.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}proxy-tracker{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <h1>Every implementation a proxy has ever had.</h1>
+  <p class="sub">
+    Point it at an upgradeable proxy and it reconstructs the full implementation
+    timeline — every upgrade, the block it happened at, the transaction that
+    caused it, and what changed between versions.
+  </p>
+
+  <form class="search" action="/proxy" method="get" onsubmit="return routeSearch(event)">
+    <div class="field chain-field">
+      <label for="chain">Chain</label>
+      <select id="chain" name="chain">
+        {% for c in chains %}
+        <option value="{{ c.id }}" {% if c.id == 1 %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field addr-field">
+      <label for="address">Proxy address</label>
+      <input id="address" name="address" placeholder="0x…" autocomplete="off" spellcheck="false" required>
+    </div>
+    <button type="submit" class="btn primary">Track</button>
+  </form>
+
+  <div class="stats">
+    <div class="stat"><b>{{ stats.tracked }}</b><span>proxies tracked</span></div>
+    <div class="stat"><b>{{ stats.upgrades }}</b><span>upgrades found</span></div>
+    <div class="stat"><b>{{ stats.watchlist }}</b><span>on watchlist</span></div>
+    <div class="stat"><b>{{ stats.chains }}</b><span>chains</span></div>
+  </div>
+</section>
+
+{% if tracked %}
+<section class="panel">
+  <h2>Tracked proxies</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Chain</th><th>Address</th><th>Pattern</th><th>Current implementation</th>
+          <th class="num">Upgrades</th><th>Last scanned</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in tracked %}
+        <tr>
+          <td><span class="chip chain">{{ p.chain_id }}</span></td>
+          <td class="mono"><a href="/proxy/{{ p.chain_id }}/{{ p.address }}">{{ p.address }}</a></td>
+          <td><span class="chip kind {{ p.kind }}">{{ p.kind.replace('_', ' ') }}</span></td>
+          <td class="mono dim">{{ p.implementation or '—' }}</td>
+          <td class="num">
+            {% if p.upgrade_count %}<span class="badge up">{{ p.upgrade_count }}</span>
+            {% else %}<span class="dim">0</span>{% endif %}
+          </td>
+          <td class="dim">{% if p.last_scanned %}{{ p.last_scanned[:19].replace('T', ' ') }}{% else %}—{% endif %}</td>
+          <td><a class="btn tiny" href="/proxy/{{ p.chain_id }}/{{ p.address }}">Open</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Watchlist</h2>
+  {% if watchlist %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Chain</th><th>Address</th><th>Label</th><th>Note</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for w in watchlist %}
+        <tr>
+          <td><span class="chip chain">{{ w.chain_id }}</span></td>
+          <td class="mono"><a href="/proxy/{{ w.chain_id }}/{{ w.address }}">{{ w.address }}</a></td>
+          <td>{{ w.label or '—' }}</td>
+          <td class="dim">{{ w.note or '' }}</td>
+          <td>
+            <button class="btn tiny danger" onclick="unwatch({{ w.chain_id }}, '{{ w.address }}')">Remove</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Nothing on the watchlist yet. Open a proxy and press <b>Watch</b>.</p>
+  {% endif %}
+</section>
+{% endblock %}

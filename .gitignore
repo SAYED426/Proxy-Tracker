@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+
+# Runtime data
+data/
+*.db
+*.db-journal
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Foundry (storage-layout comparison builds in a temp dir, but be safe)
+out/
+cache/
+lib/
+
+# Local configuration
+.env
+
+# Editors
+.vscode/
+.idea/
+.DS_Store
